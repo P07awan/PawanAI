@@ -1,0 +1,8 @@
+torch>=2.2
+scikit-learn>=1.3
+joblib>=1.3
+numpy>=1.26
+pandas>=2.0
+datasets>=2.18
+fastapi>=0.110
+uvicorn[standard]>=0.29

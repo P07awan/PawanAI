@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PawanAI Sentiment</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --border: #e3e6eb;
+    --text: #1c2230;
+    --muted: #667085;
+    --accent: #3b5bdb;
+    --accent-text: #ffffff;
+    --neg: #d6455b;
+    --neu: #8a94a6;
+    --pos: #2f9e6b;
+    --track: #eef0f4;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11141a;
+      --surface: #1a1e26;
+      --border: #2a303c;
+      --text: #e6e9ef;
+      --muted: #949cad;
+      --accent: #6b8afd;
+      --accent-text: #0d1020;
+      --neg: #f06a7e;
+      --neu: #9aa3b5;
+      --pos: #4cc38a;
+      --track: #252b36;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; }
+  h1 span { color: var(--accent); }
+  .status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--neu); }
+  .dot.ok { background: var(--pos); }
+  .dot.err { background: var(--neg); }
+  .sub { color: var(--muted); margin: 4px 0 24px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card + .card { margin-top: 16px; }
+
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .tab {
+    border: 1px solid transparent; background: none; color: var(--muted);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; font: inherit;
+  }
+  .tab[aria-selected="true"] { background: var(--track); color: var(--text); border-color: var(--border); }
+
+  textarea {
+    width: 100%; min-height: 110px; resize: vertical;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font: inherit;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+  .hint { font-size: 13px; color: var(--muted); }
+  button.primary {
+    background: var(--accent); color: var(--accent-text); border: 0;
+    padding: 9px 18px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button.primary:disabled { opacity: .55; cursor: default; }
+
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .chip {
+    border: 1px solid var(--border); background: none; color: var(--muted);
+    padding: 4px 10px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .chip:hover { color: var(--text); border-color: var(--muted); }
+
+  .result-head { display: flex; align-items: center; gap: 14px; }
+  .badge { font-size: 28px; font-weight: 700; }
+  .badge.Negative { color: var(--neg); }
+  .badge.Neutral { color: var(--neu); }
+  .badge.Positive { color: var(--pos); }
+  .conf { color: var(--muted); }
+  .quote { color: var(--muted); margin: 6px 0 16px; font-style: italic; overflow-wrap: anywhere; }
+
+  .bar { display: grid; grid-template-columns: 72px 1fr 56px; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
+  .track { height: 10px; background: var(--track); border-radius: 999px; overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 999px; transition: width .4s ease; }
+  .fill.Negative { background: var(--neg); }
+  .fill.Neutral { background: var(--neu); }
+  .fill.Positive { background: var(--pos); }
+  .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+  .summary { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; }
+  .summary b.Negative { color: var(--neg); } .summary b.Neutral { color: var(--neu); } .summary b.Positive { color: var(--pos); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.t { overflow-wrap: anywhere; }
+  td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tag { font-weight: 600; }
+  .tag.Negative { color: var(--neg); } .tag.Neutral { color: var(--neu); } .tag.Positive { color: var(--pos); }
+
+  .history-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .history-head h2 { font-size: 15px; margin: 0; }
+  .link { background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; }
+  .link:hover { color: var(--text); }
+  .empty { color: var(--muted); font-size: 14px; }
+  .error { color: var(--neg); font-size: 14px; margin-top: 10px; }
+  [hidden] { display: none !important; }
+  footer { margin-top: 28px; text-align: center; font-size: 13px; color: var(--muted); }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Pawan<span>AI</span> Sentiment</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">Connecting…</span></div>
+  </header>
+  <p class="sub">Type a tweet or sentence and the model labels it Negative, Neutral or Positive.</p>
+
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-mode="single">Single</button>
+      <button class="tab" role="tab" aria-selected="false" data-mode="batch">Batch</button>
+    </div>
+
+    <textarea id="input" placeholder="e.g. Just got my exam results and I passed!" maxlength="2000"></textarea>
+    <div class="row">
+      <span class="hint" id="hint">Ctrl + Enter to analyze</span>
+      <button class="primary" id="go">Analyze</button>
+    </div>
+    <div class="examples" id="examples"></div>
+    <div class="error" id="error" hidden></div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <div class="result-head">
+      <div class="badge" id="label"></div>
+      <div class="conf" id="conf"></div>
+    </div>
+    <div class="quote" id="quote"></div>
+    <div id="bars"></div>
+  </section>
+
+  <section class="card" id="batch-result" hidden>
+    <div class="summary" id="summary"></div>
+    <table>
+      <thead><tr><th>Text</th><th>Sentiment</th><th class="n">Score</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <div class="history-head">
+      <h2>Recent</h2>
+      <button class="link" id="clear">Clear</button>
+    </div>
+    <table id="history-table" hidden>
+      <tbody id="history"></tbody>
+    </table>
+    <div class="empty" id="history-empty">Your analyzed sentences will appear here.</div>
+  </section>
+
+  <footer>PawanNet · TF-IDF + PyTorch MLP · <a href="/docs">API docs</a></footer>
+</main>
+
+<script>
+const LABELS = ["Negative", "Neutral", "Positive"];
+const EXAMPLES = [
+  "I love this new phone, the camera is amazing!",
+  "Worst customer service ever. Never ordering again.",
+  "The meeting has been moved to 3pm tomorrow.",
+  "Not sure how I feel about the new update.",
+];
+const $ = (id) => document.getElementById(id);
+let mode = "single";
+let history = loadHistory();
+
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem("pawanai-history")) || []; } catch { return []; }
+}
+function saveHistory() {
+  try { localStorage.setItem("pawanai-history", JSON.stringify(history.slice(0, 20))); } catch {}
+}
+function esc(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function showError(msg) { $("error").textContent = msg; $("error").hidden = !msg; }
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = data.detail;
+    throw new Error(typeof d === "string" ? d : Array.isArray(d) ? d[0]?.msg : `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+function renderSingle(r) {
+  $("batch-result").hidden = true;
+  $("result").hidden = false;
+  $("label").className = "badge " + r.sentiment;
+  $("label").textContent = r.sentiment;
+  $("conf").textContent = `${r.confidence.toFixed(1)}% confidence`;
+  $("quote").textContent = `“${r.text}”`;
+  $("bars").innerHTML = LABELS.map((l) => `
+    <div class="bar">
+      <span>${l}</span>
+      <div class="track"><div class="fill ${l}" data-w="${r.scores[l]}"></div></div>
+      <span class="pct">${r.scores[l].toFixed(1)}%</span>
+    </div>`).join("");
+  requestAnimationFrame(() => document.querySelectorAll("#bars .fill").forEach((f) => (f.style.width = f.dataset.w + "%")));
+}
+
+function renderBatch(results) {
+  $("result").hidden = true;
+  $("batch-result").hidden = false;
+  const counts = Object.fromEntries(LABELS.map((l) => [l, 0]));
+  results.forEach((r) => counts[r.sentiment]++);
+  $("summary").innerHTML = `<span>${results.length} sentences</span>` +
+    LABELS.map((l) => `<span><b class="${l}">${counts[l]}</b> ${l}</span>`).join("");
+  $("rows").innerHTML = results.map((r) => `
+    <tr><td class="t">${esc(r.text)}</td>
+    <td><span class="tag ${r.sentiment}">${r.sentiment}</span></td>
+    <td class="n">${r.confidence.toFixed(1)}%</td></tr>`).join("");
+}
+
+function renderHistory() {
+  const has = history.length > 0;
+  $("history-table").hidden = !has;
+  $("history-empty").hidden = has;
+  $("history").innerHTML = history.map((r) => `
+    <tr><td class="t">${esc(r.text)}</td>
+    <td><span class="tag ${r.sentiment}">${r.sentiment}</span></td>
+    <td class="n">${r.confidence.toFixed(1)}%</td></tr>`).join("");
+}
+
+function remember(results) {
+  history = [...results.map(({ text, sentiment, confidence }) => ({ text, sentiment, confidence })), ...history].slice(0, 20);
+  saveHistory();
+  renderHistory();
+}
+
+async function analyze() {
+  const raw = $("input").value;
+  showError("");
+  if (!raw.trim()) { showError("Please enter some text."); return; }
+  $("go").disabled = true;
+  $("go").textContent = "Analyzing…";
+  try {
+    if (mode === "single") {
+      const r = await api("/api/predict", { text: raw.trim() });
+      renderSingle(r);
+      remember([r]);
+    } else {
+      const texts = raw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 100);
+      const { results } = await api("/api/predict/batch", { texts });
+      renderBatch(results);
+      remember(results.slice().reverse());
+    }
+  } catch (e) {
+    showError(e.message || "Could not reach the server.");
+  } finally {
+    $("go").disabled = false;
+    $("go").textContent = "Analyze";
+  }
+}
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", t.dataset.mode === m));
+  $("input").placeholder = m === "single"
+    ? "e.g. Just got my exam results and I passed!"
+    : "One sentence per line (up to 100)";
+  $("input").maxLength = m === "single" ? 2000 : 200000;
+  $("hint").textContent = m === "single" ? "Ctrl + Enter to analyze" : "One sentence per line · Ctrl + Enter to analyze";
+}
+
+$("examples").innerHTML = EXAMPLES.map((e) => `<button class="chip">${esc(e)}</button>`).join("");
+$("examples").addEventListener("click", (ev) => {
+  if (!ev.target.classList.contains("chip")) return;
+  if (mode === "batch") {
+    const v = $("input").value.trim();
+    $("input").value = (v ? v + "\n" : "") + ev.target.textContent;
+  } else {
+    $("input").value = ev.target.textContent;
+    analyze();
+  }
+});
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => setMode(t.dataset.mode)));
+$("go").addEventListener("click", analyze);
+$("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) analyze(); });
+$("clear").addEventListener("click", () => { history = []; saveHistory(); renderHistory(); });
+
+fetch("/api/health").then((r) => r.json()).then((h) => {
+  $("dot").className = "dot ok";
+  $("status").textContent = `Model ready · ${h.device.toUpperCase()}`;
+}).catch(() => {
+  $("dot").className = "dot err";
+  $("status").textContent = "Server offline";
+});
+
+renderHistory();
+</script>
+</body>
+</html>
